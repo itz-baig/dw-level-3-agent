@@ -237,10 +237,40 @@ class Agent:
         return cat if cat in cats + ("none",) else "none"
 
     # ---- one request --------------------------------------------------------------------------------------------
-    # SHIPPED STUB in the starter: a core that answers "I don't know yet" with no citation.
     def handle(self, msg: Message) -> Reply:
-        """Starter core: answers "I don't know yet" with no citation. Lab 1 part 2 replaces this."""
-        return self._plain(msg, "I don't know yet.")
+        """Handle one incoming message: idempotency check, per-principal history, retrieval + model call, and reply."""
+        key = (msg.principal.id, msg.conversation_id, msg.request_id)
+        req_hash = request_hash(msg.text)
+        status, stored = self.idem.reserve(key, req_hash)
+        if status == "done":
+            return stored
+        if status == "in_progress":
+            return self._plain(msg, "A request with this id is still in progress.", in_progress=True)
+        if status == "conflict":
+            return self._plain(msg, "This request_id was already used for a different message.")
+        try:
+            reply = self._process(msg, req_hash)
+        except Exception:
+            self.idem.release(key)
+            raise
+        self.idem.complete(key, reply)
+        return reply
+
+    def _process(self, msg: Message, req_hash: str) -> Reply:
+        """Run one turn under a root `handle` span, record history for (principal, conversation), and build Reply."""
+        hkey = (msg.principal.id, msg.conversation_id)
+        with self._lock:
+            history = list(self._history.get(hkey, ()))
+        tracer = Tracer(msg.request_id)
+        turn = Turn(msg=msg, tracer=tracer, state=self._state(msg.principal.id, msg.conversation_id),
+                    history=history, req_hash=req_hash)
+        with tracer.span("handle") as root:
+            text_ = run_topology(self, turn)
+        latency_ms = root.end_ms - root.start_ms
+        reply = self._reply(turn, text_, latency_ms)
+        with self._lock:
+            self._history.setdefault(hkey, deque(maxlen=HISTORY_TURNS)).append((msg.text, reply.text))
+        return reply
 
     def _plain(self, msg: Message, text_: str, in_progress: bool = False) -> Reply:
         return Reply(text=text_, citations=[], actions=[], pending=None, handoff=None, usage=[], cost_usd=0.0, latency_ms=0.0,
