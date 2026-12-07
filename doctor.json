@@ -1,0 +1,56 @@
+{
+ "written_at": "2026-12-07T12:17:40+00:00",
+ "python": "3.14.0",
+ "checks": [
+  {
+   "name": "Python",
+   "ok": true,
+   "required": true,
+   "detail": "3.14.0"
+  },
+  {
+   "name": "SQLite FTS5 and bm25()",
+   "ok": true,
+   "required": true,
+   "detail": "SQLite 3.50.4, bm25 score -0.000"
+  },
+  {
+   "name": "Git",
+   "ok": true,
+   "required": true,
+   "detail": "git version 2.56.1.windows.1"
+  },
+  {
+   "name": "Disk space",
+   "ok": true,
+   "required": false,
+   "detail": "44.8 GB free here (models and runs need about 10 GB)"
+  },
+  {
+   "name": "Ollama",
+   "ok": true,
+   "required": true,
+   "detail": "reachable at http://localhost:11434"
+  },
+  {
+   "name": "Models",
+   "ok": true,
+   "required": false,
+   "detail": "both present"
+  }
+ ],
+ "model_timing": {
+  "skipped": false,
+  "seconds_per_call": [
+   11.12,
+   2.34,
+   2.58,
+   2.44,
+   2.56
+  ],
+  "median_s": 2.56,
+  "limit_s": 8.0
+ },
+ "model_path": "local",
+ "required_checks_passed": true
+}
